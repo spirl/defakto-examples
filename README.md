@@ -23,4 +23,6 @@ CI checks IDs, UUIDs, keys and JWT signatures on every pull request. To run the 
 python3 .github/scripts/check_fake_values.py
 ```
 
+Only `fake` marks a Defakto ID as fake. A repeated character or all digits after the prefix fails the check. To recognize IDs, the check downloads [the list of Defakto ID prefixes](https://defakto-security.github.io/build-actions/id-prefixes.json), so it needs network access, and it fails if it can't get the list. To use a local copy, add `--prefixes <file>`.
+
 If it flags something that isn't an ID, add that value to `ALLOWED` in the script, with a comment that says what it is. The check doesn't read images, or look for account numbers, hostnames or names, so check those yourself.

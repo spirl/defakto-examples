@@ -1,17 +1,33 @@
 import io
+import json
 import subprocess
 import tempfile
 import unittest
 from contextlib import redirect_stderr, redirect_stdout
 from pathlib import Path
 
-from check_fake_values import FAKE_BODY, check, main
+from check_fake_values import FAKE_BODY, PrefixListError, check, load_prefixes, main
 
 # Bad values are assembled here so secret scanners don't flag this file.
 REAL_BODY = "Qz7" + "aB3xK9mP2" * 7
 BEGIN = "-----BEGIN PRIVATE " + "KEY-----"
 END = "-----END PRIVATE " + "KEY-----"
 JWT_HEAD = "eyJhbGciOiJSUzI1NiJ9.eyJzdWIiOiJ0ZXN0In0."
+
+# The shape of the published list, with a few of its prefixes.
+PREFIX_LIST = {
+    "idLength": 10,
+    "delimiter": "-",
+    "prefixes": [
+        {"prefix": "t", "legacyPrefixes": []},
+        {"prefix": "td", "legacyPrefixes": []},
+        {"prefix": "sa", "legacyPrefixes": []},
+        {"prefix": "sak", "legacyPrefixes": []},
+        {"prefix": "c", "legacyPrefixes": []},
+        {"prefix": "tddcnfv", "legacyPrefixes": []},
+        {"prefix": "rg", "legacyPrefixes": ["rra"]},
+    ],
+}
 
 
 class CheckFakeValues(unittest.TestCase):
@@ -20,12 +36,17 @@ class CheckFakeValues(unittest.TestCase):
         self.addCleanup(temp.cleanup)
         self.root = Path(temp.name)
         subprocess.run(["git", "init", "--quiet", str(self.root)], check=True)
+        lists = tempfile.TemporaryDirectory()
+        self.addCleanup(lists.cleanup)
+        self.prefix_file = Path(lists.name) / "id-prefixes.json"
+        self.prefix_file.write_text(json.dumps(PREFIX_LIST), encoding="utf-8")
+        self.ids = load_prefixes(str(self.prefix_file))
 
     def findings(self, text, name="demo/README.md"):
         path = self.root / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(text, encoding="utf-8")
-        return check(self.root)
+        return check(self.root, self.ids)
 
     def assertFails(self, text):
         self.assertEqual(len(self.findings(text)), 1, text)
@@ -36,12 +57,13 @@ class CheckFakeValues(unittest.TestCase):
     def test_real_looking_ids_fail(self):
         for value in (
             "td-7k2mq9xw4c",
-            "sak-mno345pqr6",
-            "cv-abc123",
-            "aatt-9f3kq2m7xz",
-            "sawif-9f3kq2m7x",
+            "sak-mnopqrstuv",  # No digits.
+            "c-9f3kq2m7xz",
             "tddcnfv-9f3kq2m7xz",  # Longest prefix.
-            "zz-9f3kq2m7xz",  # Unknown prefix.
+            "rra-9f3kq2m7xz",  # Older prefix.
+            "td-xxxxxxxxxx",  # Only "fake" marks an ID as fake.
+            "c-1111111111",
+            "t-0123456789",
         ):
             with self.subTest(value):
                 self.assertFails(f"ID: {value}\n")
@@ -50,8 +72,13 @@ class CheckFakeValues(unittest.TestCase):
         self.assertFails("https://td-7k2mq9xw4c.agent.example.com:443")
         self.assertFails('"arn:role/td-7k2mq9xw4c-server"')
 
-    def test_fake_ids_and_placeholders_pass(self):
-        for value in ("td-fake68f3nt", "c-1111111111", "td-xxxxxxxxxx", "t-0123456789"):
+    def test_fake_ids_pass(self):
+        for value in ("td-fake68f3nt", "rg-fakeabcdef", "tddcnfv-fake123456"):
+            with self.subTest(value):
+                self.assertPasses(f"ID: {value}\n")
+
+    def test_unknown_prefix_or_wrong_length_passes(self):
+        for value in ("zz-9f3kq2m7xz", "td-9f3kq2m7x", "td-9f3kq2m7xzq"):
             with self.subTest(value):
                 self.assertPasses(f"ID: {value}\n")
 
@@ -101,12 +128,8 @@ class CheckFakeValues(unittest.TestCase):
         self.assertNotIn("td-7k2mq9xw4c", finding)
 
     def test_short_ids_are_masked(self):
-        (finding,) = self.findings("--config-id c-abc123\n")  # The shortest ID.
+        (finding,) = self.findings("--config-id c-abc123wxyz\n")  # The shortest prefix.
         self.assertNotIn("c-abc", finding)
-
-    def test_ids_without_digits(self):
-        self.assertFails("ID: td-qwhzxkvbnm\n")
-        self.assertPasses("td-fakeqwhzxk c-xxxxxxxxxx on-qwhzxkvbnm authz-td-migrations\n")
 
     def test_every_text_file_is_scanned(self):
         self.assertEqual(len(self.findings("td-7k2mq9xw4c", "a/main.tf")), 1)
@@ -118,13 +141,31 @@ class CheckFakeValues(unittest.TestCase):
             with self.subTest(name):
                 self.assertEqual(self.findings("td-7k2mq9xw4c", name), [])
         (self.root / "image.png").write_bytes(b"\x89PNG\xff\xfe td-7k2mq9xw4c")
-        self.assertEqual(check(self.root), [])
+        self.assertEqual(check(self.root, self.ids), [])
 
     def test_main_exit_codes(self):
         with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
-            self.assertEqual(main(["--root", str(self.root)]), 0)
+            args = ["--root", str(self.root), "--prefixes", str(self.prefix_file)]
+            self.assertEqual(main(args), 0)
             self.findings("td-7k2mq9xw4c")
-            self.assertEqual(main(["--root", str(self.root)]), 1)
+            self.assertEqual(main(args), 1)
+
+    def test_a_missing_or_invalid_prefix_list_fails_closed(self):
+        bad = self.prefix_file.with_name("bad.json")
+        incomplete = {**PREFIX_LIST, "prefixes": [{"prefix": "zz", "legacyPrefixes": []}]}
+        not_letters = {
+            **PREFIX_LIST,
+            "prefixes": [*PREFIX_LIST["prefixes"], {"prefix": "T.", "legacyPrefixes": []}],
+        }
+        for text in ("", "{}", "[]", json.dumps(incomplete), json.dumps(not_letters)):
+            with self.subTest(text):
+                bad.write_text(text, encoding="utf-8")
+                with self.assertRaises(PrefixListError):
+                    load_prefixes(str(bad))
+        with self.assertRaises(PrefixListError):
+            load_prefixes(str(bad.with_name("missing.json")))
+        with redirect_stdout(io.StringIO()), redirect_stderr(io.StringIO()):
+            self.assertEqual(main(["--root", str(self.root), "--prefixes", str(bad)]), 2)
 
 
 if __name__ == "__main__":
