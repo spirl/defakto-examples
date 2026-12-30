@@ -88,7 +88,7 @@ cmd_button(
     name='Add Defakto Trust Bundle',
     argv=['bash', '-c',
           'export TRUST_DOMAIN="${TRUST_DOMAIN:-defakto.example.com}" ' +
-          'SPIRL_BUNDLE_ENDPOINT="${SPIRL_BUNDLE_ENDPOINT:-https://fed.spirl.org/t-o9cpowm5yo/td-tph7n4519n/bundle}" ' +
+          'SPIRL_BUNDLE_ENDPOINT="${SPIRL_BUNDLE_ENDPOINT}" ' +
           '&& ./k8s/istio/add-trust-bundle.sh'],
     text='Add Defakto CA to Istio trust bundle (Step 4)',
     resource='add-trust-bundle',

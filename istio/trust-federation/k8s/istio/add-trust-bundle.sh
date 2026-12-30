@@ -30,7 +30,7 @@ if [ -z "${SPIRL_BUNDLE_ENDPOINT}" ]; then
     echo "You can find this in your Defakto trust domain configuration."
     echo ""
     echo "Example:"
-    echo "  export SPIRL_BUNDLE_ENDPOINT=https://fed.spirl.org/t-abc123/td-xyz789/bundle"
+    echo "  export SPIRL_BUNDLE_ENDPOINT=https://fed.spirl.org/t-fakeja7vd9/td-fakejz6kgf/bundle"
     echo "  ./k8s/istio/add-trust-bundle.sh"
     exit 1
 fi

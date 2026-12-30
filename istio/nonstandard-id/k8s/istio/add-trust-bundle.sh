@@ -1,9 +1,20 @@
 #!/usr/bin/env bash
 set -e
 
-# Configuration — both have working defaults for the demo
+# Configuration
 TRUST_DOMAIN="${TRUST_DOMAIN:-defakto.example.com}"
-SPIRL_BUNDLE_ENDPOINT="${SPIRL_BUNDLE_ENDPOINT:-https://fed.spirl.org/t-o9cpowm5yo/td-tph7n4519n/bundle}"
+SPIRL_BUNDLE_ENDPOINT="${SPIRL_BUNDLE_ENDPOINT:-}"
+
+if [ -z "${SPIRL_BUNDLE_ENDPOINT}" ]; then
+    echo "ERROR: SPIRL_BUNDLE_ENDPOINT is not set"
+    echo ""
+    echo "Set it to your trust domain's SPIFFE bundle endpoint, then restart Tilt:"
+    echo "  export SPIRL_BUNDLE_ENDPOINT=https://fed.spirl.org/t-{id}/td-{id}/bundle"
+    echo ""
+    echo "To find it, run: spirlctl trust-domain info ${TRUST_DOMAIN}"
+    exit 1
+fi
+
 TEMP_DIR=$(mktemp -d)
 trap 'rm -rf "$TEMP_DIR"' EXIT
 

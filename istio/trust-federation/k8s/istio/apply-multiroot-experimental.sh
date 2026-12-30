@@ -24,7 +24,7 @@ if [ -z "${SPIRL_BUNDLE_ENDPOINT}" ]; then
     echo ""
     echo "Please set the Defakto Bundle Endpoint URL for your trust domain."
     echo "Example:"
-    echo "  export SPIRL_BUNDLE_ENDPOINT=https://fed.spirl.org/t-abc123/td-xyz789/bundle"
+    echo "  export SPIRL_BUNDLE_ENDPOINT=https://fed.spirl.org/t-fakeja7vd9/td-fakejz6kgf/bundle"
     echo "  ./k8s/istio/apply-multiroot-experimental.sh"
     exit 1
 fi

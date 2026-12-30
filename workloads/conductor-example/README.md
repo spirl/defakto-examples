@@ -51,7 +51,7 @@ The issuer is your trust domain's JWT issuer URL:
 defakto trust-domain info <your-trust-domain>
 ```
 
-Copy the `JWT Issuer:` line, for example `https://fed.spirl.org/t-o9cpowm5yo/td-wyw33falzt`.
+Copy the `JWT Issuer:` line, for example `https://fed.spirl.org/t-fakeja7vd9/td-fakejz6kgf`.
 Leave off `/.well-known/openid-configuration`. Defakto publishes the OIDC discovery document and
 JWKS at that URL, so Google can verify tokens without any further setup on your side.
 

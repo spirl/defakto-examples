@@ -51,9 +51,16 @@ Reference: [istio/istio#43105](https://github.com/istio/istio/issues/43105)
 | Variable | Default | Description |
 |----------|---------|-------------|
 | `TRUST_DOMAIN` | `defakto.example.com` | SPIFFE trust domain |
-| `SPIRL_BUNDLE_ENDPOINT` | `https://fed.spirl.org/t-o9cpowm5yo/td-tph7n4519n/bundle` | Defakto CA bundle URL |
+| `SPIRL_BUNDLE_ENDPOINT` | None (required) | Your trust domain's SPIFFE bundle endpoint |
 
-Export these before running any scripts if you want to override the defaults.
+Export both before you start the demo, because Tilt passes them to the scripts.
+Use your own trust domain, and its SPIFFE bundle endpoint from
+`spirlctl trust-domain info <your-trust-domain>`:
+
+```bash
+export TRUST_DOMAIN="<your-trust-domain>"
+export SPIRL_BUNDLE_ENDPOINT="https://fed.spirl.org/t-{id}/td-{id}/bundle"
+```
 
 > **Note:** If you override `TRUST_DOMAIN`, also update `meshConfig.trustDomainAliases`
 > in `k8s/istio/istio-with-defakto-default.yaml` to the same value. That file
